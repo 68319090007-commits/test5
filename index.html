@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>Smart Monitor</title>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 { margin-bottom: 10px; }
+
+    .card {
+      background: #020617;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 0 10px rgba(0,0,0,.4);
+    }
+
+    .status-online {
+      color: #22c55e;
+      font-weight: bold;
+    }
+
+    .status-normal {
+      color: #22c55e;
+      font-weight: bold;
+    }
+
+    .status-alert {
+      color: #ef4444;
+      font-weight: bold;
+    }
+
+    button {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    .btn-on { background: #22c55e; }
+    .btn-off { background: #ef4444; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    td, th {
+      border-bottom: 1px solid #1e293b;
+      padding: 8px;
+      text-align: left;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>🌱 Smart Monitor • <span class="status-online">Online</span></h1>
+
+<!-- Device Status -->
+<div class="card">
+  <h3>📡 สถานะอุปกรณ์</h3>
+  <p>สถานะ: <span class="status-online">🟢 Online</span></p>
+  <p>Uptime (Web): <span id="uptime">00:00:00</span></p>
+  <p>Database: Firebase Realtime DB</p>
+  <p>Project: smart-haven-8b650</p>
+</div>
+
+<!-- Soil -->
+<div class="card">
+  <h3>💧 ความชื้นในดิน</h3>
+  <p>
+    ค่าเซนเซอร์: <strong><span id="soilValue">0</span></strong> / 1024
+  </p>
+  <p>Threshold: 600</p>
+</div>
+
+<!-- Motion -->
+<div class="card">
+  <h3>👁️ ตรวจจับความเคลื่อนไหว</h3>
+  <p id="motionStatus" class="status-normal">ไม่มีการเคลื่อนไหว (ปกติ)</p>
+</div>
+
+<!-- Buzzer -->
+<div class="card">
+  <h3>🔊 ควบคุมเสียงแจ้งเตือน</h3>
+  <button class="btn-on" onclick="buzzerOn()">เปิดเสียง</button>
+  <button class="btn-off" onclick="buzzerOff()">ปิดเสียง</button>
+</div>
+
+<!-- Pin Mapping -->
+<div class="card">
+  <h3>🔌 Hardware Pin Mapping</h3>
+  <table>
+    <tr><th>PIN</th><th>Sensor</th><th>รายละเอียด</th></tr>
+    <tr><td>A0</td><td>Soil Moisture</td><td>เซนเซอร์วัดความชื้นในดิน</td></tr>
+    <tr><td>D5</td><td>PIR Motion</td><td>เซนเซอร์ตรวจจับความเคลื่อนไหว</td></tr>
+    <tr><td>D6</td><td>Buzzer</td><td>ลำโพงแจ้งเตือน</td></tr>
+    <tr><td>D4</td><td>Switch 1</td><td>สวิตช์กดปิดเสียง</td></tr>
+    <tr><td>D7</td><td>Switch 2</td><td>สวิตช์กดปิดเสียง (สำรอง)</td></tr>
+  </table>
+</div>
+
+<script>
+  // 🔥 Firebase Config (แก้เป็นของคุณ)
+  const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    databaseURL: "https://smart-haven-8b650-default-rtdb.asia-southeast1.firebasedatabase.app"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  // ===== UPTIME =====
+  let startTime = Date.now();
+  setInterval(() => {
+    let diff = Math.floor((Date.now() - startTime) / 1000);
+    let h = String(Math.floor(diff / 3600)).padStart(2, '0');
+    let m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+    let s = String(diff % 60).padStart(2, '0');
+    document.getElementById("uptime").innerText = `${h}:${m}:${s}`;
+  }, 1000);
+
+  // ===== Soil =====
+  db.ref("sensor/soil").on("value", snap => {
+    document.getElementById("soilValue").innerText = snap.val() ?? 0;
+  });
+
+  // ===== Motion =====
+  db.ref("sensor/motion").on("value", snap => {
+    const status = document.getElementById("motionStatus");
+    if (snap.val() === 1) {
+      status.innerText = "⚠️ ตรวจพบความเคลื่อนไหว (ผิดปกติ)";
+      status.className = "status-alert";
+    } else {
+      status.innerText = "✅ ไม่มีการเคลื่อนไหว (ปกติ)";
+      status.className = "status-normal";
+    }
+  });
+
+  // ===== Buzzer =====
+  function buzzerOn() {
+    db.ref("control/buzzer").set(1);
+  }
+
+  function buzzerOff() {
+    db.ref("control/buzzer").set(0);
+  }
+</script>
+
+</body>
+</html>
